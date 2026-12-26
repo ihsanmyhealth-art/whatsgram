@@ -16,13 +16,16 @@ jobs:
         id: unpack
         run: |
           set -euo pipefail
-          rm -rf _build
-          mkdir -p _build
-          unzip -q WhatsGram.zip -d _build
-          if [ -d "_build/WhatsGram" ] && [ ! -f "_build/settings.gradle.kts" ]; then
-            mv _build/WhatsGram/* _build/
-            rmdir _build/WhatsGram
+          rm -rf _build _stage
+          mkdir -p _stage _build
+          unzip -q WhatsGram.zip -d _stage
+          shopt -s dotglob nullglob
+          if [ -d "_stage/WhatsGram" ] && [ ! -f "_stage/settings.gradle.kts" ]; then
+            cp -a _stage/WhatsGram/* _build/
+          else
+            cp -a _stage/* _build/
           fi
+          rm -rf _stage
           test -f "_build/settings.gradle.kts"
           echo "project_dir=$GITHUB_WORKSPACE/_build" >> "$GITHUB_OUTPUT"
 
