@@ -12,19 +12,19 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Locate Gradle project root
-        id: locate
+      - name: Unpack WhatsGram.zip
+        id: unpack
         run: |
           set -euo pipefail
-          SETTINGS_FILE="$(find . -maxdepth 3 -name 'settings.gradle.kts' -o -name 'settings.gradle' | head -n 1 || true)"
-          if [ -z "$SETTINGS_FILE" ]; then
-            echo "No settings.gradle(.kts) found. Repository contents:"
-            find . -maxdepth 3 -not -path '*/.git/*' | sort
-            exit 1
+          rm -rf _build
+          mkdir -p _build
+          unzip -q WhatsGram.zip -d _build
+          if [ -d "_build/WhatsGram" ] && [ ! -f "_build/settings.gradle.kts" ]; then
+            mv _build/WhatsGram/* _build/
+            rmdir _build/WhatsGram
           fi
-          PROJECT_DIR="$(dirname "$SETTINGS_FILE")"
-          echo "Found Gradle project at: $PROJECT_DIR"
-          echo "project_dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
+          test -f "_build/settings.gradle.kts"
+          echo "project_dir=$GITHUB_WORKSPACE/_build" >> "$GITHUB_OUTPUT"
 
       - name: Set up JDK 17
         uses: actions/setup-java@v5
@@ -36,10 +36,10 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.10.2'
-          project-root: ${{ steps.locate.outputs.project_dir }}
+          project-root: ${{ steps.unpack.outputs.project_dir }}
 
       - name: Build Debug APK
-        working-directory: ${{ steps.locate.outputs.project_dir }}
+        working-directory: ${{ steps.unpack.outputs.project_dir }}
         env:
           TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
           TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
@@ -49,4 +49,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: WhatsGram-debug
-          path: ${{ steps.locate.outputs.project_dir }}/app/build/outputs/apk/debug/app-debug.apk
+          path: _build/app/build/outputs/apk/debug/app-debug.apk
