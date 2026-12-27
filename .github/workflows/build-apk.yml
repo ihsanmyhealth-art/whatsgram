@@ -1,4 +1,4 @@
-name: Build WhatsGram Debug APK
+name: Build WhatsGramWeb Debug APK
 
 on:
   push:
@@ -12,18 +12,27 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Unpack WhatsGram.zip
-        id: unpack
+      - name: Prepare project workspace
+        id: prepare
         run: |
           set -euo pipefail
           rm -rf _build _stage
           mkdir -p _stage _build
-          unzip -q WhatsGram.zip -d _stage
           shopt -s dotglob nullglob
-          if [ -d "_stage/WhatsGram" ] && [ ! -f "_stage/settings.gradle.kts" ]; then
-            cp -a _stage/WhatsGram/* _build/
+          if [ -f "settings.gradle.kts" ]; then
+            cp -a ./* _build/
+          elif [ -d "WhatsGramWeb" ] && [ -f "WhatsGramWeb/settings.gradle.kts" ]; then
+            cp -a WhatsGramWeb/* _build/
+          elif [ -f "WhatsGramWeb.zip" ]; then
+            unzip -q WhatsGramWeb.zip -d _stage
+            if [ -d "_stage/WhatsGramWeb" ] && [ -f "_stage/WhatsGramWeb/settings.gradle.kts" ]; then
+              cp -a _stage/WhatsGramWeb/* _build/
+            else
+              cp -a _stage/* _build/
+            fi
           else
-            cp -a _stage/* _build/
+            echo "Could not find settings.gradle.kts or WhatsGramWeb.zip"
+            exit 1
           fi
           rm -rf _stage
           test -f "_build/settings.gradle.kts"
@@ -39,17 +48,13 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.10.2'
-          project-root: ${{ steps.unpack.outputs.project_dir }}
 
       - name: Build Debug APK
-        working-directory: ${{ steps.unpack.outputs.project_dir }}
-        env:
-          TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
-          TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
+        working-directory: ${{ steps.prepare.outputs.project_dir }}
         run: gradle assembleDebug --no-daemon
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: WhatsGram-debug
+          name: WhatsGramWeb-debug
           path: _build/app/build/outputs/apk/debug/app-debug.apk
